@@ -11,7 +11,7 @@ import {
 } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { runPipeline } from "../orchestrator/runPipeline.js";
-import { sseClients } from "../lib/sse.js";
+import { sseClients, ndjsonClients } from "../lib/sse.js";
 import multer from "multer";
 import { storeFile, storageBackend } from "../lib/storage.js";
 import { sessionUploads } from "@workspace/db";
@@ -40,6 +40,23 @@ sessionsRouter.get("/:id/status", (req, res) => {
 
   req.on("close", () => {
     sseClients.get(sessionId)?.delete(res as any);
+  });
+});
+
+// NDJSON pipeline stream — emits one JSON object per line, suitable for CLI piping
+sessionsRouter.get("/:id/stream", (req, res) => {
+  res.setHeader("Content-Type", "application/x-ndjson");
+  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("Transfer-Encoding", "chunked");
+  res.flushHeaders();
+
+  const sessionId = req.params.id;
+  if (!ndjsonClients.has(sessionId)) ndjsonClients.set(sessionId, new Set());
+  ndjsonClients.get(sessionId)!.add(res as any);
+
+  req.on("close", () => {
+    ndjsonClients.get(sessionId)?.delete(res as any);
   });
 });
 
@@ -206,6 +223,46 @@ sessionsRouter.get("/:id/export/:format", async (req, res) => {
       ].join("\n");
       res.setHeader("Content-Disposition", `attachment; filename="risk-register-${id}.csv"`);
       res.type("text/csv").send(csv);
+      break;
+    }
+    case "threat-model.md": {
+      const tech = allReports.find((r) => r.audience === "technical");
+      res.type("text/markdown").send(tech?.markdown ?? "# No report generated yet");
+      break;
+    }
+    case "mitre-navigator": {
+      const techniqueIds = [...new Set(
+        paths.flatMap((p) => (p.killChain as { techniqueId?: string }[]).map((s) => s.techniqueId).filter(Boolean))
+      )] as string[];
+      const layer = {
+        name: `Threat Model — ${id}`,
+        versions: { attack: "14", navigator: "4.9", layer: "4.5" },
+        domain: "enterprise-attack",
+        description: `MITRE ATT&CK Navigator layer generated from threat model session ${id}`,
+        techniques: techniqueIds.map((tid) => ({
+          techniqueID: tid,
+          tactic: "",
+          color: "#ff6666",
+          comment: paths
+            .filter((p) => (p.killChain as { techniqueId?: string }[]).some((s) => s.techniqueId === tid))
+            .map((p) => p.scenario)
+            .join("; "),
+          enabled: true,
+          metadata: [],
+          links: [],
+          showSubtechniques: false,
+        })),
+        gradient: { colors: ["#ffffff", "#ff6666"], minValue: 0, maxValue: 1 },
+        legendItems: [],
+        metadata: [],
+        links: [],
+        showTacticRowBackground: false,
+        tacticRowBackground: "#dddddd",
+        selectTechniquesAcrossTactics: true,
+        selectSubtechniquesWithParent: false,
+        selectVisibleTechniques: false,
+      };
+      res.json(layer);
       break;
     }
     default:
