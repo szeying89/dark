@@ -13,6 +13,8 @@ import { eq, and } from "drizzle-orm";
 import { runPipeline } from "../orchestrator/runPipeline.js";
 import { sseClients } from "../lib/sse.js";
 import multer from "multer";
+import { storeFile, storageBackend } from "../lib/storage.js";
+import { sessionUploads } from "@workspace/db";
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
 
@@ -45,8 +47,24 @@ sessionsRouter.get("/:id/status", (req, res) => {
 sessionsRouter.post("/:id/upload", upload.array("files", 10), async (req, res) => {
   const files = req.files as Express.Multer.File[];
   if (!files?.length) { res.status(400).json({ error: "No files provided" }); return; }
-  // Return file info (GCS upload would happen here in production)
-  res.json({ uploaded: files.map((f) => ({ name: f.originalname, size: f.size, mime: f.mimetype })) });
+
+  const db = getDb();
+  const backend = storageBackend();
+  const stored = [];
+
+  for (const file of files) {
+    const { path: storedPath } = await storeFile(file.buffer, file.originalname, `sessions/${req.params.id}`);
+    await db.insert(sessionUploads).values({
+      sessionId: req.params.id,
+      fileName: file.originalname,
+      mimeType: file.mimetype,
+      gcsPath: storedPath,   // column reused for S3 key or local path
+      size: file.size,
+    });
+    stored.push({ name: file.originalname, size: file.size, mime: file.mimetype, path: storedPath, backend });
+  }
+
+  res.json({ uploaded: stored });
 });
 
 // Trigger full analysis pipeline

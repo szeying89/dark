@@ -1,0 +1,32 @@
+version: "3.9"
+
+# EC2 production override — use with:
+#   docker compose -f docker-compose.yml -f docker-compose.ec2.yml up -d
+#
+# Requires an RDS PostgreSQL instance (with pgvector extension enabled) and
+# an S3 bucket. Set all variables in /etc/threat-modeller/env before starting.
+
+services:
+  db:
+    # On EC2 + RDS: remove the db service entirely and point DATABASE_URL at RDS.
+    # Keep this block commented out to disable the bundled PG container.
+    profiles: ["local-only"]
+
+  api-server:
+    restart: unless-stopped
+    env_file: /etc/threat-modeller/env
+    environment:
+      NODE_ENV: production
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "5"
+
+  threat-modeller:
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"

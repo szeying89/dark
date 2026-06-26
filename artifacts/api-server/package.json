@@ -22,7 +22,9 @@
     "zod": "^3.24.1",
     "gray-matter": "^4.0.3",
     "marked": "^15.0.6",
-    "eventsource": "^3.0.2"
+    "eventsource": "^3.0.2",
+    "@aws-sdk/client-s3": "^3.717.0",
+    "@aws-sdk/s3-request-presigner": "^3.717.0"
   },
   "devDependencies": {
     "@types/express": "^5.0.0",
