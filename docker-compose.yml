@@ -1,0 +1,44 @@
+version: "3.9"
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: threat
+      POSTGRES_PASSWORD: threat
+      POSTGRES_DB: threatmodel
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U threat"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api-server:
+    build:
+      context: .
+      dockerfile: artifacts/api-server/Dockerfile
+    environment:
+      DATABASE_URL: postgres://threat:threat@db:5432/threatmodel
+      PORT: "3001"
+      OPENAI_API_KEY: "${OPENAI_API_KEY}"
+    ports:
+      - "3001:3001"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  threat-modeller:
+    build:
+      context: .
+      dockerfile: artifacts/threat-modeller/Dockerfile
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api-server
+
+volumes:
+  pgdata:

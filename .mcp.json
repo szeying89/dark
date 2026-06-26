@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "intel-threat-modelling": {
+      "command": "tsx",
+      "args": ["lib/mcp-server/src/index.ts"],
+      "env": {
+        "ATTACKCANVAS_BASE_URL": "http://localhost:3001"
+      }
+    }
+  }
+}

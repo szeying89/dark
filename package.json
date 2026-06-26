@@ -1,0 +1,13 @@
+{
+  "name": "intel-driven-threat-modelling",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently \"pnpm --filter @workspace/api-server run dev\" \"pnpm --filter @workspace/threat-modeller run dev\"",
+    "typecheck": "tsc --build tsconfig.json",
+    "test": "pnpm -r run test"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.7.3"
+  }
+}

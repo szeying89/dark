@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "declaration": false,
+    "outDir": "dist",
+    "rootDir": "src",
+    "composite": true,
+    "paths": {
+      "@workspace/db": ["../../lib/db/src/index.ts"],
+      "@workspace/report-contracts": ["../../lib/report-contracts/src/index.ts"],
+      "@workspace/embeddings": ["../../lib/embeddings/src/index.ts"],
+      "@workspace/integrations-openai-ai-server": ["../../lib/integrations-openai-ai-server/src/index.ts"]
+    }
+  },
+  "include": ["src"],
+  "references": [
+    { "path": "../../lib/db" },
+    { "path": "../../lib/report-contracts" },
+    { "path": "../../lib/embeddings" },
+    { "path": "../../lib/integrations-openai-ai-server" }
+  ]
+}

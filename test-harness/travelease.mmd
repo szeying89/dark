@@ -1,0 +1,51 @@
+flowchart TB
+  subgraph internet["Internet"]
+    User["End User (Browser)"]
+    MobileApp["Mobile App (iOS/Android)"]
+    ThirdParty["Third-Party Booking API"]
+  end
+
+  subgraph dmz["DMZ"]
+    WAF["WAF / CDN"]
+    APIGW["API Gateway"]
+  end
+
+  subgraph app["Application Tier"]
+    WebApp["Web Application (Node.js)"]
+    BookingService["Booking Service"]
+    PaymentService["Payment Service (PCI scope)"]
+    NotificationService["Notification Service"]
+  end
+
+  subgraph data["Data Tier"]
+    UserDB[("User Database (Postgres)")]
+    BookingDB[("Booking Database (Postgres)")]
+    Cache[("Redis Cache")]
+    S3["Object Storage (S3)"]
+  end
+
+  subgraph infra["Infrastructure"]
+    CICD["CI/CD Pipeline (GitHub Actions)"]
+    Monitoring["Monitoring / Logging"]
+    SecretsManager["Secrets Manager (AWS)"]
+  end
+
+  User -->|HTTPS| WAF
+  MobileApp -->|HTTPS| WAF
+  WAF -->|Filtered traffic| APIGW
+  APIGW -->|REST| WebApp
+  APIGW -->|REST| BookingService
+  APIGW -->|REST| PaymentService
+  WebApp -->|SQL| UserDB
+  WebApp -->|Read| Cache
+  BookingService -->|SQL| BookingDB
+  BookingService -->|Webhook| ThirdParty
+  PaymentService -->|Vault API| SecretsManager
+  PaymentService -->|HTTPS| ThirdParty
+  NotificationService -->|SMTP| User
+  WebApp -->|Upload| S3
+  CICD -->|Deploy| WebApp
+  CICD -->|Deploy| BookingService
+  CICD -->|Deploy| PaymentService
+  Monitoring -->|Ingest| WebApp
+  Monitoring -->|Ingest| BookingService

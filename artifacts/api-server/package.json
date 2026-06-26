@@ -1,0 +1,36 @@
+{
+  "name": "@workspace/api-server",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "./src/app.ts",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "rules:reload": "curl -X POST http://localhost:${PORT:-3001}/api/admin/rules/reload"
+  },
+  "dependencies": {
+    "@workspace/db": "workspace:*",
+    "@workspace/report-contracts": "workspace:*",
+    "@workspace/embeddings": "workspace:*",
+    "@workspace/integrations-openai-ai-server": "workspace:*",
+    "express": "^5.0.1",
+    "multer": "^2.0.0",
+    "cors": "^2.8.5",
+    "zod": "^3.24.1",
+    "gray-matter": "^4.0.3",
+    "marked": "^15.0.6",
+    "eventsource": "^3.0.2"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/multer": "^1.4.12",
+    "@types/cors": "^2.8.17",
+    "@types/node": "^22.10.7",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.4"
+  }
+}
