@@ -3,7 +3,7 @@ import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import { randomUUID } from "crypto";
-import { authMiddleware } from "@workspace/replit-auth-web";
+import { authMiddleware } from "@workspace/auth-web";
 import { projectsRouter } from "./routes/projects.js";
 import { sessionsRouter } from "./routes/sessions.js";
 import { adminRouter } from "./routes/admin.js";

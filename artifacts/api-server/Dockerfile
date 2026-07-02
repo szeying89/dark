@@ -8,7 +8,7 @@ COPY lib/db/package.json lib/db/
 COPY lib/report-contracts/package.json lib/report-contracts/
 COPY lib/embeddings/package.json lib/embeddings/
 COPY lib/integrations-openai-ai-server/package.json lib/integrations-openai-ai-server/
-COPY lib/replit-auth-web/package.json lib/replit-auth-web/
+COPY lib/auth-web/package.json lib/auth-web/
 COPY lib/api-zod/package.json lib/api-zod/
 COPY artifacts/api-server/package.json artifacts/api-server/
 
@@ -19,7 +19,7 @@ COPY lib/db/ lib/db/
 COPY lib/report-contracts/ lib/report-contracts/
 COPY lib/embeddings/ lib/embeddings/
 COPY lib/integrations-openai-ai-server/ lib/integrations-openai-ai-server/
-COPY lib/replit-auth-web/ lib/replit-auth-web/
+COPY lib/auth-web/ lib/auth-web/
 COPY lib/api-zod/ lib/api-zod/
 COPY artifacts/api-server/ artifacts/api-server/
 

@@ -61,7 +61,7 @@ lib/
   embeddings/        Xenova/bge-small-en-v1.5 local embeddings (384-dim)
   report-contracts/  Group keys, confidence score, report shapes
   mcp-server/        MCP stdio server (7 tools)
-  replit-auth-web/   Bearer-token auth middleware
+  auth-web/          Bearer-token auth middleware
   ...
 scripts/             MITRE ingest, CRI/MAS TRM extractors, EC2 bootstrap
 test-harness/        TravelEase sample architecture for E2E runs

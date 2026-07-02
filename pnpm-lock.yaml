@@ -23,6 +23,9 @@ importers:
       '@aws-sdk/s3-request-presigner':
         specifier: ^3.717.0
         version: 3.1078.0
+      '@workspace/auth-web':
+        specifier: workspace:*
+        version: link:../../lib/auth-web
       '@workspace/db':
         specifier: workspace:*
         version: link:../../lib/db
@@ -32,9 +35,6 @@ importers:
       '@workspace/integrations-openai-ai-server':
         specifier: workspace:*
         version: link:../../lib/integrations-openai-ai-server
-      '@workspace/replit-auth-web':
-        specifier: workspace:*
-        version: link:../../lib/replit-auth-web
       '@workspace/report-contracts':
         specifier: workspace:*
         version: link:../../lib/report-contracts
@@ -186,6 +186,19 @@ importers:
         specifier: ^5.7.3
         version: 5.9.3
 
+  lib/auth-web:
+    dependencies:
+      express:
+        specifier: ^5.0.1
+        version: 5.2.1
+    devDependencies:
+      '@types/express':
+        specifier: ^5.0.0
+        version: 5.0.6
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+
   lib/db:
     dependencies:
       drizzle-orm:
@@ -247,19 +260,6 @@ importers:
       tsx:
         specifier: ^4.19.2
         version: 4.22.4
-      typescript:
-        specifier: ^5.7.3
-        version: 5.9.3
-
-  lib/replit-auth-web:
-    dependencies:
-      express:
-        specifier: ^5.0.1
-        version: 5.2.1
-    devDependencies:
-      '@types/express':
-        specifier: ^5.0.0
-        version: 5.0.6
       typescript:
         specifier: ^5.7.3
         version: 5.9.3

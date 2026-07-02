@@ -16,7 +16,7 @@
     "@workspace/report-contracts": "workspace:*",
     "@workspace/embeddings": "workspace:*",
     "@workspace/integrations-openai-ai-server": "workspace:*",
-    "@workspace/replit-auth-web": "workspace:*",
+    "@workspace/auth-web": "workspace:*",
     "helmet": "^8.0.0",
     "express-rate-limit": "^7.5.0",
     "express": "^5.0.1",
