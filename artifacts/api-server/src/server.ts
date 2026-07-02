@@ -1,6 +1,6 @@
 import { createApp } from "./app.js";
 import { getDb } from "@workspace/db";
-import { readFileSync } from "fs";
+import { readFileSync, readdirSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 import postgres from "postgres";
@@ -15,10 +15,12 @@ async function runMigrations() {
   }
   const sql = postgres(url, { max: 1 });
   try {
-    const migrationPath = join(__dirname, "../../../lib/db/migrations/0000_initial.sql");
-    const migration = readFileSync(migrationPath, "utf-8");
-    await sql.unsafe(migration);
-    console.log("Migrations applied");
+    const migrationsDir = join(__dirname, "../../../lib/db/migrations");
+    const files = readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort();
+    for (const file of files) {
+      await sql.unsafe(readFileSync(join(migrationsDir, file), "utf-8"));
+    }
+    console.log(`Migrations applied (${files.length})`);
   } catch (err) {
     console.error("Migration error:", err);
   } finally {

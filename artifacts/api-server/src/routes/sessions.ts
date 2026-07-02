@@ -142,6 +142,40 @@ sessionsRouter.get("/:id/attack-paths", async (req, res) => {
   });
 });
 
+// Risk heatmap (5×5 likelihood × impact grid, MAS TRM §4.5.3)
+sessionsRouter.get("/:id/risk-heatmap", async (req, res) => {
+  const db = getDb();
+  const [session] = await db.select().from(sessions).where(eq(sessions.id, req.params.id));
+  if (!session) { res.status(404).json({ error: "Session not found" }); return; }
+  if (!session.riskHeatmap) { res.status(404).json({ error: "Risk heatmap not yet generated" }); return; }
+
+  // Framework summary: MAS TRM sections most implicated and top uncovered CRI statements
+  const paths = await db.select().from(attackPaths).where(eq(attackPaths.sessionId, req.params.id));
+  const sectionCounts = new Map<string, number>();
+  const criCounts = new Map<string, number>();
+  let tier: number | null = null;
+  for (const p of paths) {
+    const refs = p.frameworkRefs;
+    if (!refs) continue;
+    tier ??= refs.impactTier;
+    for (const s of refs.masTrmSections) sectionCounts.set(s, (sectionCounts.get(s) ?? 0) + 1);
+    if (refs.coverageRatio < 0.5) {
+      for (const c of refs.criStatements) criCounts.set(c, (criCounts.get(c) ?? 0) + 1);
+    }
+  }
+  const topN = (m: Map<string, number>, n: number) =>
+    [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(([ref, count]) => ({ ref, count }));
+
+  res.json({
+    heatmap: session.riskHeatmap,
+    frameworkSummary: {
+      impactTier: tier,
+      topMasTrmSections: topN(sectionCounts, 10),
+      topUncoveredCriStatements: topN(criCounts, 10),
+    },
+  });
+});
+
 // Control gaps and mitigations
 sessionsRouter.get("/:id/controls", async (req, res) => {
   const db = getDb();

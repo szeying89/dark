@@ -50,6 +50,17 @@ export const sessions = pgTable("sessions", {
   name: text("name").notNull(),
   status: text("status").notNull().default("pending"),
   pipelineStep: text("pipeline_step"),
+  riskHeatmap: jsonb("risk_heatmap").$type<{
+    bands: readonly string[];
+    cells: {
+      likelihoodBand: string;
+      impactBand: string;
+      count: number;
+      pathIds: string[];
+      dominantRapids: string | null;
+    }[];
+    totalPaths: number;
+  }>(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -88,6 +99,13 @@ export const attackPaths = pgTable("attack_paths", {
   inapplicable: boolean("inapplicable").default(false),
   inapplicableRationale: text("inapplicable_rationale"),
   strideTags: jsonb("stride_tags").$type<string[]>().default([]),
+  frameworkRefs: jsonb("framework_refs").$type<{
+    criStatements: string[];
+    masTrmSections: string[];
+    impactTier: number;
+    coverageRatio: number;
+  }>(),
+  impactFacets: jsonb("impact_facets").$type<Record<string, number>>(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

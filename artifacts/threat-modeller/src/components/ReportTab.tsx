@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api.js";
 import ReactMarkdown from "react-markdown";
+import { RiskHeatmap } from "./RiskHeatmap.js";
 
 type Audience = "executive" | "ciso" | "technical";
 
@@ -67,6 +68,9 @@ export function ReportTab({ sessionId }: Props) {
           </div>
         </div>
       </div>
+
+      {/* Risk heatmap (CISO view) */}
+      {audience === "ciso" && <RiskHeatmap sessionId={sessionId} />}
 
       {/* Report content */}
       {isLoading && <div className="text-gray-400 py-8 text-center">Loading report…</div>}

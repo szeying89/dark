@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api.js";
+import { RiskHeatmap } from "./RiskHeatmap.js";
 
 interface Props { sessionId: string }
 
@@ -20,6 +21,7 @@ export function ControlsTab({ sessionId }: Props) {
 
   return (
     <div className="space-y-4">
+      <RiskHeatmap sessionId={sessionId} />
       {controls.map(({ gap, mitigations }: any) => (
         <div key={gap.id} className="bg-gray-900 rounded-lg p-4 border border-gray-800">
           <p className="text-sm text-gray-200 font-medium mb-2">{gap.description}</p>

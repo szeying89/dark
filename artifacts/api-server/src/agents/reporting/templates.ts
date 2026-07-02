@@ -1,4 +1,5 @@
 import type { ReportAudience } from "@workspace/report-contracts";
+import { buildHeatmap, HEATMAP_BANDS } from "../risk/heatmap.js";
 
 export function renderReport(
   audience: ReportAudience,
@@ -78,6 +79,14 @@ ${Object.entries(byRapids).map(([letter, paths]) => `### ${letter} — ${(paths 
 
 ${d.allGaps.slice(0, 20).map((g: any) => `- ${g.description}\n  Missing: ${(g.missingControls ?? []).join(", ")}`).join("\n")}
 
+## Risk Heatmap (MAS TRM §4.5.3)
+
+${renderHeatmapTable(d.activePaths)}
+
+## Framework Alignment (CRI Profile v2.2 / MAS TRM Jan 2021)
+
+${renderFrameworkAlignment(d.criticalPaths.length ? d.criticalPaths : d.activePaths)}
+
 ## Pivot Nodes
 
 ${d.pivotNodes.length ? d.pivotNodes.map((n: string) => `- **${n}** — appears in 3+ kill chains`).join("\n") : "_No pivot nodes identified_"}
@@ -86,6 +95,36 @@ ${d.pivotNodes.length ? d.pivotNodes.map((n: string) => `- **${n}** — appears 
 
 ${d.validationFindings.map((f: string) => `- ⚠ ${f}`).join("\n") || "_No findings_"}
 `;
+}
+
+function renderHeatmapTable(activePaths: any[]): string {
+  const scored = activePaths.filter((p) => p.likelihood != null && p.impact != null);
+  if (!scored.length) return "_No scored paths_";
+  const hm = buildHeatmap(scored);
+  const cell = (lb: string, ib: string) =>
+    hm.cells.find((c) => c.likelihoodBand === lb && c.impactBand === ib)!;
+  // Rows: likelihood high→low; columns: impact low→high
+  const header = `| Likelihood \\ Impact | ${HEATMAP_BANDS.join(" | ")} |`;
+  const sep = `|---|${HEATMAP_BANDS.map(() => "---").join("|")}|`;
+  const rows = [...HEATMAP_BANDS].reverse().map((lb) =>
+    `| **${lb}** | ${HEATMAP_BANDS.map((ib) => {
+      const c = cell(lb, ib);
+      return c.count ? `${c.count} (${c.dominantRapids})` : "·";
+    }).join(" | ")} |`
+  );
+  return [header, sep, ...rows].join("\n");
+}
+
+function renderFrameworkAlignment(paths: any[]): string {
+  const withRefs = paths.filter((p) => p.frameworkRefs);
+  if (!withRefs.length) return "_No framework references recorded_";
+  return withRefs.slice(0, 10).map((p) => {
+    const r = p.frameworkRefs;
+    return `- **${p.scenario}** (${p.riskScore})
+  - MAS TRM: ${r.masTrmSections.slice(0, 5).join("; ") || "—"}
+  - CRI statements: ${r.criStatements.slice(0, 8).join(", ")}${r.criStatements.length > 8 ? ` (+${r.criStatements.length - 8} more)` : ""}
+  - Control coverage: ${Math.round(r.coverageRatio * 100)}% | Impact tier: ${r.impactTier}`;
+  }).join("\n");
 }
 
 function renderTechnical(d: any): string {

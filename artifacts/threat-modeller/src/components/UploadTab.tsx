@@ -11,6 +11,7 @@ export function UploadTab({ sessionId, onAnalyze }: Props) {
   const [mermaidText, setMermaidText] = useState("");
   const [document, setDocument] = useState("");
   const [existingControls, setExistingControls] = useState("");
+  const [impactTier, setImpactTier] = useState(4);
   const [inputMode, setInputMode] = useState<"prose" | "mermaid">("prose");
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -19,7 +20,7 @@ export function UploadTab({ sessionId, onAnalyze }: Props) {
       api.post(`/sessions/${sessionId}/analyze`, {
         document: inputMode === "prose" ? document : undefined,
         mermaid: inputMode === "mermaid" ? mermaidText : undefined,
-        context: { existingControls: existingControls.split("\n").filter(Boolean) },
+        context: { existingControls: existingControls.split("\n").filter(Boolean), impactTier },
       }),
     onSuccess: onAnalyze,
   });
@@ -70,6 +71,19 @@ export function UploadTab({ sessionId, onAnalyze }: Props) {
             value={existingControls}
             onChange={(e) => setExistingControls(e.target.value)}
           />
+        </div>
+        <div className="mt-4">
+          <label className="block text-sm text-gray-400 mb-1">Institution impact tier (CRI Impact Tiering Questionnaire)</label>
+          <select
+            className="w-full bg-gray-800 text-gray-100 rounded p-2.5 text-sm border border-gray-700 focus:outline-none focus:border-blue-500"
+            value={impactTier}
+            onChange={(e) => setImpactTier(Number(e.target.value))}
+          >
+            <option value={1}>Tier 1 — National/Super-National Impact</option>
+            <option value={2}>Tier 2 — Subnational Impact</option>
+            <option value={3}>Tier 3 — Sector Impact</option>
+            <option value={4}>Tier 4 — Localized Impact</option>
+          </select>
         </div>
       </div>
 
