@@ -3,8 +3,18 @@
   "version": "0.0.1",
   "private": true,
   "main": "./src/index.ts",
-  "scripts": { "typecheck": "tsc --noEmit" },
-  "dependencies": { "@tanstack/react-query": "^5.65.1" },
-  "devDependencies": { "typescript": "^5.7.3", "@types/react": "^19.0.8" },
-  "peerDependencies": { "react": "^19.0.0" }
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.65.1"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3",
+    "@types/react": "^19.0.8"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "type": "module"
 }

@@ -1,5 +1,5 @@
-import { createWriteStream, mkdirSync } from "fs";
-import { join } from "path";
+import { mkdirSync } from "fs";
+import { join, resolve, sep } from "path";
 import { randomUUID } from "crypto";
 
 /**
@@ -27,6 +27,33 @@ export interface StoredFile {
   backend: "s3" | "local";
 }
 
+// Extensions accepted for upload (matches the UI's advertised types).
+export const ALLOWED_EXTENSIONS = new Set([
+  "drawio", "pdf", "md", "txt", "png", "jpg", "jpeg", "svg", "mmd", "json", "yaml", "yml",
+]);
+
+/**
+ * Extracts and sanitizes a file extension. Rejects anything not on the
+ * allowlist — the extension is user-controlled and flows into paths/keys.
+ */
+export function safeExtension(originalName: string): string {
+  const raw = originalName.split(".").pop()?.toLowerCase() ?? "";
+  const ext = raw.replace(/[^a-z0-9]/g, "").slice(0, 8);
+  if (!ext || !ALLOWED_EXTENSIONS.has(ext)) {
+    const err = new Error(`File type not allowed: .${raw || "(none)"}`);
+    (err as any).statusCode = 400;
+    (err as any).expose = true;
+    throw err;
+  }
+  return ext;
+}
+
+// RFC 5987 encoding for the Content-Disposition filename (header injection guard).
+function encodeDispositionFilename(name: string): string {
+  const fallback = name.replace(/[^\x20-\x7e]/g, "_").replace(/["\\;]/g, "_").slice(0, 120);
+  return `attachment; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(name).slice(0, 300)}`;
+}
+
 /**
  * Stores a file buffer. Returns a path string suitable for saving to DB.
  */
@@ -35,8 +62,9 @@ export async function storeFile(
   originalName: string,
   folder: string = "uploads"
 ): Promise<StoredFile> {
-  const ext = originalName.split(".").pop() ?? "bin";
-  const key = `${folder}/${randomUUID()}.${ext}`;
+  const ext = safeExtension(originalName);
+  const safeFolder = folder.replace(/\.\./g, "").replace(/[^a-zA-Z0-9/_-]/g, "");
+  const key = `${safeFolder}/${randomUUID()}.${ext}`;
 
   if (S3_BUCKET) {
     const { PutObjectCommand } = await import("@aws-sdk/client-s3");
@@ -45,14 +73,18 @@ export async function storeFile(
       Bucket: S3_BUCKET,
       Key: key,
       Body: buffer,
-      ContentDisposition: `attachment; filename="${originalName}"`,
+      ContentDisposition: encodeDispositionFilename(originalName),
     }));
     const url = `https://${S3_BUCKET}.s3.${process.env.AWS_REGION ?? "us-east-1"}.amazonaws.com/${key}`;
     return { path: key, url, backend: "s3" };
   }
 
-  // Local disk fallback
-  const dir = join(UPLOAD_DIR, folder);
+  // Local disk fallback — containment check guards against traversal
+  const dir = resolve(UPLOAD_DIR, safeFolder);
+  const base = resolve(UPLOAD_DIR);
+  if (dir !== base && !dir.startsWith(base + sep)) {
+    throw new Error("Resolved upload path escapes UPLOAD_DIR");
+  }
   mkdirSync(dir, { recursive: true });
   const localPath = join(dir, `${randomUUID()}.${ext}`);
   await writeFile(localPath, buffer);
@@ -73,8 +105,13 @@ export async function retrieveFile(storedPath: string, backend: "s3" | "local" =
     }
     return Buffer.concat(chunks);
   }
+  const base = resolve(UPLOAD_DIR);
+  const target = resolve(storedPath);
+  if (target !== base && !target.startsWith(base + sep)) {
+    throw new Error("Stored path escapes UPLOAD_DIR");
+  }
   const { readFile } = await import("fs/promises");
-  return readFile(storedPath);
+  return readFile(target);
 }
 
 /**

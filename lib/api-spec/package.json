@@ -2,5 +2,8 @@
   "name": "@workspace/api-spec",
   "version": "0.0.1",
   "private": true,
-  "scripts": { "typecheck": "echo ok" }
+  "scripts": {
+    "typecheck": "echo ok"
+  },
+  "type": "module"
 }

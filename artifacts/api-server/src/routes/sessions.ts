@@ -13,14 +13,21 @@ import { eq, and } from "drizzle-orm";
 import { runPipeline } from "../orchestrator/runPipeline.js";
 import { sseClients } from "../lib/sse.js";
 import multer from "multer";
-import { storeFile, storageBackend } from "../lib/storage.js";
+import { storeFile, storageBackend, ALLOWED_EXTENSIONS, safeExtension } from "../lib/storage.js";
+import { validateBody, requireUuidParam, analyzeBodySchema } from "../lib/validate.js";
+import { tryAcquirePipelineSlot, releasePipelineSlot } from "../lib/pipelineGuard.js";
 import { sessionUploads } from "@workspace/db";
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
+// Disk-based temp storage: bounds memory use regardless of upload volume.
+// Files are read once for persistence, then unlinked.
+const upload = multer({
+  dest: process.env.UPLOAD_TMP_DIR ?? "/tmp/threat-modelling-multer",
+  limits: { fileSize: 50 * 1024 * 1024, files: 10 },
+});
 
 export const sessionsRouter = Router();
 
-sessionsRouter.get("/:id", async (req, res) => {
+sessionsRouter.get("/:id", requireUuidParam(), async (req, res) => {
   const db = getDb();
   const [row] = await db.select().from(sessions).where(eq(sessions.id, req.params.id));
   if (!row) { res.status(404).json({ error: "Not found" }); return; }
@@ -28,7 +35,7 @@ sessionsRouter.get("/:id", async (req, res) => {
 });
 
 // SSE pipeline status stream
-sessionsRouter.get("/:id/status", (req, res) => {
+sessionsRouter.get("/:id/status", requireUuidParam(), (req, res) => {
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache");
   res.setHeader("Connection", "keep-alive");
@@ -44,34 +51,53 @@ sessionsRouter.get("/:id/status", (req, res) => {
 });
 
 // Upload files for a session
-sessionsRouter.post("/:id/upload", upload.array("files", 10), async (req, res) => {
+sessionsRouter.post("/:id/upload", requireUuidParam(), upload.array("files", 10), async (req, res) => {
   const files = req.files as Express.Multer.File[];
   if (!files?.length) { res.status(400).json({ error: "No files provided" }); return; }
 
-  const db = getDb();
-  const backend = storageBackend();
-  const stored = [];
+  const cleanup = async () => {
+    const { unlink } = await import("fs/promises");
+    await Promise.allSettled(files.map((f) => unlink(f.path)));
+  };
 
-  for (const file of files) {
-    const { path: storedPath } = await storeFile(file.buffer, file.originalname, `sessions/${req.params.id}`);
-    await db.insert(sessionUploads).values({
-      sessionId: req.params.id,
-      fileName: file.originalname,
-      mimeType: file.mimetype,
-      gcsPath: storedPath,   // column reused for S3 key or local path
-      size: file.size,
-    });
-    stored.push({ name: file.originalname, size: file.size, mime: file.mimetype, path: storedPath, backend });
+  try {
+    // Validate all extensions before storing anything (all-or-nothing)
+    for (const file of files) {
+      try { safeExtension(file.originalname); }
+      catch { res.status(400).json({ error: `File type not allowed: ${file.originalname}. Allowed: ${[...ALLOWED_EXTENSIONS].join(", ")}` }); return; }
+    }
+
+    const db = getDb();
+    const backend = storageBackend();
+    const stored = [];
+    const { readFile } = await import("fs/promises");
+
+    for (const file of files) {
+      const buffer = await readFile(file.path);
+      const { path: storedPath } = await storeFile(buffer, file.originalname, `sessions/${req.params.id}`);
+      await db.insert(sessionUploads).values({
+        sessionId: req.params.id,
+        fileName: file.originalname,
+        mimeType: file.mimetype,
+        gcsPath: storedPath,   // column reused for S3 key or local path
+        size: file.size,
+      });
+      stored.push({ name: file.originalname, size: file.size, mime: file.mimetype, path: storedPath, backend });
+    }
+
+    res.json({ uploaded: stored });
+  } finally {
+    await cleanup();
   }
-
-  res.json({ uploaded: stored });
 });
 
 // Trigger full analysis pipeline
-sessionsRouter.post("/:id/analyze", async (req, res) => {
+sessionsRouter.post("/:id/analyze", requireUuidParam(), validateBody(analyzeBodySchema), async (req, res) => {
   const db = getDb();
   const [session] = await db.select().from(sessions).where(eq(sessions.id, req.params.id));
   if (!session) { res.status(404).json({ error: "Session not found" }); return; }
+  if (session.status === "running") { res.status(409).json({ error: "Analysis already running for this session" }); return; }
+  if (!tryAcquirePipelineSlot()) { res.status(429).json({ error: "Pipeline capacity reached — try again shortly" }); return; }
 
   const { document: inputDocument, mermaid, context: sessionContext } = req.body;
 
@@ -81,16 +107,20 @@ sessionsRouter.post("/:id/analyze", async (req, res) => {
     inputDocument: inputDocument ?? mermaid ?? "",
     mermaidSource: mermaid,
     sessionContext: sessionContext ?? {},
-  }).catch((err) => console.error("Pipeline error:", err));
+  })
+    .catch((err) => console.error("Pipeline error:", err))
+    .finally(releasePipelineSlot);
 
   res.json({ sessionId: session.id, status: "running" });
 });
 
 // Re-assess: wipe outputs and re-run
-sessionsRouter.post("/:id/reassess", async (req, res) => {
+sessionsRouter.post("/:id/reassess", requireUuidParam(), validateBody(analyzeBodySchema), async (req, res) => {
   const db = getDb();
   const [session] = await db.select().from(sessions).where(eq(sessions.id, req.params.id));
   if (!session) { res.status(404).json({ error: "Session not found" }); return; }
+  if (session.status === "running") { res.status(409).json({ error: "Analysis already running for this session" }); return; }
+  if (!tryAcquirePipelineSlot()) { res.status(429).json({ error: "Pipeline capacity reached — try again shortly" }); return; }
 
   // Wipe analysis outputs
   const paths = await db.select({ id: attackPaths.id }).from(attackPaths).where(eq(attackPaths.sessionId, session.id));
@@ -112,13 +142,15 @@ sessionsRouter.post("/:id/reassess", async (req, res) => {
     inputDocument: inputDocument ?? mermaid ?? "",
     mermaidSource: mermaid,
     sessionContext: sessionContext ?? {},
-  }).catch((err) => console.error("Re-assess error:", err));
+  })
+    .catch((err) => console.error("Re-assess error:", err))
+    .finally(releasePipelineSlot);
 
   res.json({ sessionId: session.id, status: "running" });
 });
 
 // Architecture model
-sessionsRouter.get("/:id/architecture", async (req, res) => {
+sessionsRouter.get("/:id/architecture", requireUuidParam(), async (req, res) => {
   const db = getDb();
   const [model] = await db.select().from(architectureModels).where(eq(architectureModels.sessionId, req.params.id));
   if (!model) { res.status(404).json({ error: "Architecture model not yet generated" }); return; }
@@ -126,7 +158,7 @@ sessionsRouter.get("/:id/architecture", async (req, res) => {
 });
 
 // Attack paths
-sessionsRouter.get("/:id/attack-paths", async (req, res) => {
+sessionsRouter.get("/:id/attack-paths", requireUuidParam(), async (req, res) => {
   const db = getDb();
   let query = db.select().from(attackPaths).where(eq(attackPaths.sessionId, req.params.id));
   const rows = await query;
@@ -143,7 +175,7 @@ sessionsRouter.get("/:id/attack-paths", async (req, res) => {
 });
 
 // Risk heatmap (5×5 likelihood × impact grid, MAS TRM §4.5.3)
-sessionsRouter.get("/:id/risk-heatmap", async (req, res) => {
+sessionsRouter.get("/:id/risk-heatmap", requireUuidParam(), async (req, res) => {
   const db = getDb();
   const [session] = await db.select().from(sessions).where(eq(sessions.id, req.params.id));
   if (!session) { res.status(404).json({ error: "Session not found" }); return; }
@@ -177,7 +209,7 @@ sessionsRouter.get("/:id/risk-heatmap", async (req, res) => {
 });
 
 // Control gaps and mitigations
-sessionsRouter.get("/:id/controls", async (req, res) => {
+sessionsRouter.get("/:id/controls", requireUuidParam(), async (req, res) => {
   const db = getDb();
   const paths = await db.select({ id: attackPaths.id }).from(attackPaths).where(eq(attackPaths.sessionId, req.params.id));
   const result: { gap: typeof controlGaps.$inferSelect; mitigations: typeof mitigations.$inferSelect[] }[] = [];
@@ -192,7 +224,7 @@ sessionsRouter.get("/:id/controls", async (req, res) => {
 });
 
 // Report
-sessionsRouter.get("/:id/report", async (req, res) => {
+sessionsRouter.get("/:id/report", requireUuidParam(), async (req, res) => {
   const db = getDb();
   const audience = (req.query.audience as string) ?? "technical";
   const [report] = await db
@@ -204,7 +236,7 @@ sessionsRouter.get("/:id/report", async (req, res) => {
 });
 
 // Export
-sessionsRouter.get("/:id/export/:format", async (req, res) => {
+sessionsRouter.get("/:id/export/:format", requireUuidParam(), async (req, res) => {
   const { id, format } = req.params;
   const db = getDb();
 
@@ -248,7 +280,7 @@ sessionsRouter.get("/:id/export/:format", async (req, res) => {
 });
 
 // Pipeline steps
-sessionsRouter.get("/:id/pipeline-steps", async (req, res) => {
+sessionsRouter.get("/:id/pipeline-steps", requireUuidParam(), async (req, res) => {
   const db = getDb();
   const steps = await db.select().from(pipelineSteps).where(eq(pipelineSteps.sessionId, req.params.id));
   res.json(steps);

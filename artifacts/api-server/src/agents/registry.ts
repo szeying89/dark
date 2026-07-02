@@ -19,11 +19,6 @@ class AgentRegistry {
 
 export const agentRegistry = new AgentRegistry();
 
-// Import all agents to trigger registration
-import "./architect/index.js";
-import "./threat/index.js";
-import "./risk/index.js";
-import "./mitigation/index.js";
-import "./designEnrich/index.js";
-import "./validation/index.js";
-import "./reporting/index.js";
+// NOTE: agent modules must NOT be imported here — ESM hoists imports above
+// the const initializer, so agents would hit a TDZ on agentRegistry.
+// Registration happens in ./loadAgents.ts instead.

@@ -1,10 +1,3 @@
-// @ts-expect-error - @xenova/transformers has no bundled types
-import { pipeline, env } from "@xenova/transformers";
-
-// Prevent re-downloading of model if it's cached
-env.allowLocalModels = true;
-env.allowRemoteModels = true;
-
 const MODEL_NAME = "Xenova/bge-small-en-v1.5";
 const DIMENSIONS = 384;
 
@@ -12,6 +5,12 @@ let _embedder: ((texts: string[], options?: object) => Promise<{ data: Float32Ar
 
 async function getEmbedder() {
   if (!_embedder) {
+    // Lazy import: @xenova/transformers pulls in native deps (sharp) that the
+    // API server must not require at boot — only when embeddings are used.
+    // @ts-expect-error - @xenova/transformers has no bundled types
+    const { pipeline, env } = await import("@xenova/transformers");
+    env.allowLocalModels = true;
+    env.allowRemoteModels = true;
     _embedder = await pipeline("feature-extraction", MODEL_NAME);
   }
   return _embedder;

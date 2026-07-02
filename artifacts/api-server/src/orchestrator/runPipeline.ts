@@ -2,6 +2,7 @@ import { getDb, sessions, pipelineSteps } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { sendSseEvent, closeSseClients } from "../lib/sse.js";
 import { agentRegistry } from "../agents/registry.js";
+import "../agents/loadAgents.js";
 
 export interface PipelineInput {
   sessionId: string;

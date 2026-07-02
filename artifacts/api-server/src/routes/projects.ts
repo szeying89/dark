@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { getDb, projects, sessions } from "@workspace/db";
 import { eq, isNull, isNotNull } from "drizzle-orm";
+import { validateBody, requireUuidParam, projectBodySchema, projectPatchSchema, sessionCreateSchema } from "../lib/validate.js";
 
 export const projectsRouter = Router();
 
@@ -15,13 +16,9 @@ projectsRouter.get("/", async (req, res) => {
   res.json(rows);
 });
 
-projectsRouter.post("/", async (req, res) => {
+projectsRouter.post("/", validateBody(projectBodySchema), async (req, res) => {
   const db = getDb();
   const { name, description, systemOverview, dataClassification, hostingEnv, userTypes, topDependencies } = req.body;
-  if (!name) {
-    res.status(400).json({ error: "name is required" });
-    return;
-  }
   const [row] = await db
     .insert(projects)
     .values({ name, description, systemOverview, dataClassification, hostingEnv, userTypes, topDependencies })
@@ -29,14 +26,14 @@ projectsRouter.post("/", async (req, res) => {
   res.status(201).json(row);
 });
 
-projectsRouter.get("/:id", async (req, res) => {
+projectsRouter.get("/:id", requireUuidParam(), async (req, res) => {
   const db = getDb();
   const [row] = await db.select().from(projects).where(eq(projects.id, req.params.id));
   if (!row) { res.status(404).json({ error: "Not found" }); return; }
   res.json(row);
 });
 
-projectsRouter.patch("/:id", async (req, res) => {
+projectsRouter.patch("/:id", requireUuidParam(), validateBody(projectPatchSchema), async (req, res) => {
   const db = getDb();
   const allowed = ["name", "description", "systemOverview", "dataClassification", "hostingEnv", "userTypes", "topDependencies"];
   const updates: Record<string, unknown> = {};
@@ -49,7 +46,7 @@ projectsRouter.patch("/:id", async (req, res) => {
   res.json(row);
 });
 
-projectsRouter.patch("/:id/archive", async (req, res) => {
+projectsRouter.patch("/:id/archive", requireUuidParam(), async (req, res) => {
   const db = getDb();
   const [row] = await db
     .update(projects)
@@ -60,7 +57,7 @@ projectsRouter.patch("/:id/archive", async (req, res) => {
   res.json(row);
 });
 
-projectsRouter.patch("/:id/restore", async (req, res) => {
+projectsRouter.patch("/:id/restore", requireUuidParam(), async (req, res) => {
   const db = getDb();
   const [row] = await db
     .update(projects)
@@ -71,14 +68,14 @@ projectsRouter.patch("/:id/restore", async (req, res) => {
   res.json(row);
 });
 
-projectsRouter.delete("/:id", async (req, res) => {
+projectsRouter.delete("/:id", requireUuidParam(), async (req, res) => {
   const db = getDb();
   await db.delete(projects).where(eq(projects.id, req.params.id));
   res.status(204).end();
 });
 
 // Sessions under a project
-projectsRouter.get("/:id/sessions", async (req, res) => {
+projectsRouter.get("/:id/sessions", requireUuidParam(), async (req, res) => {
   const db = getDb();
   const rows = await db
     .select()
@@ -88,10 +85,9 @@ projectsRouter.get("/:id/sessions", async (req, res) => {
   res.json(rows);
 });
 
-projectsRouter.post("/:id/sessions", async (req, res) => {
+projectsRouter.post("/:id/sessions", requireUuidParam(), validateBody(sessionCreateSchema), async (req, res) => {
   const db = getDb();
   const { name } = req.body;
-  if (!name) { res.status(400).json({ error: "name is required" }); return; }
   const [row] = await db
     .insert(sessions)
     .values({ projectId: req.params.id, name })

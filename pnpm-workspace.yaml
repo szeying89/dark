@@ -3,3 +3,8 @@ packages:
   - 'lib/*'
   - 'scripts'
   - 'test-harness'
+
+onlyBuiltDependencies:
+  - sharp
+  - "@xenova/transformers"
+  - protobufjs

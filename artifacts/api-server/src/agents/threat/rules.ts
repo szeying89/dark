@@ -8,7 +8,7 @@ import type { DraftAttackPath } from "./types.js";
 import { deriveGroupKey } from "@workspace/report-contracts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const RULES_DIR = join(__dirname, "../../../../rules/v1");
+const RULES_DIR = join(__dirname, "../../../rules/v1");
 
 export interface RuleDescriptor {
   id: string;

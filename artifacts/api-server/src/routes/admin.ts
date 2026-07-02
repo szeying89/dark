@@ -10,6 +10,7 @@ adminRouter.post("/rules/reload", async (_req, res) => {
     reloadFrameworks();
     res.json({ reloaded: true, ruleCount: count, frameworksReloaded: true });
   } catch (err) {
-    res.status(500).json({ error: String(err) });
+    console.error("Rule reload failed:", err);
+    res.status(500).json({ error: "Rule reload failed" });
   }
 });

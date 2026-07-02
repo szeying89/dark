@@ -16,6 +16,9 @@
     "@workspace/report-contracts": "workspace:*",
     "@workspace/embeddings": "workspace:*",
     "@workspace/integrations-openai-ai-server": "workspace:*",
+    "@workspace/replit-auth-web": "workspace:*",
+    "helmet": "^8.0.0",
+    "express-rate-limit": "^7.5.0",
     "express": "^5.0.1",
     "multer": "^2.0.0",
     "cors": "^2.8.5",
@@ -24,7 +27,9 @@
     "marked": "^15.0.6",
     "eventsource": "^3.0.2",
     "@aws-sdk/client-s3": "^3.717.0",
-    "@aws-sdk/s3-request-presigner": "^3.717.0"
+    "@aws-sdk/s3-request-presigner": "^3.717.0",
+    "postgres": "^3.4.5",
+    "drizzle-orm": "^0.39.3"
   },
   "devDependencies": {
     "@types/express": "^5.0.0",
