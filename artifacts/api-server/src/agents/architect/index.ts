@@ -32,24 +32,29 @@ agentRegistry.register({
       trustBoundaries = parsed.trustBoundaries;
     }
 
-    // Enrich via LLM (always — to fill in gaps, infer trust boundaries, properties)
+    // Enrich via LLM (always — to fill in gaps, infer trust boundaries, properties).
+    // If the LLM is unreachable or returns malformed output, fall back to the
+    // deterministic Mermaid parse; only fail hard when there is nothing to fall
+    // back to (prose-only input requires LLM extraction).
     const prompt = buildExtractionPrompt(inputDocument, components, dataflows, trustBoundaries);
-    const raw = await deterministicChat(
-      [
-        { role: "system", content: ARCHITECT_SYSTEM_PROMPT },
-        { role: "user", content: prompt },
-      ],
-      { responseFormat: "json", maxTokens: 8192 }
-    );
-
     try {
+      const raw = await deterministicChat(
+        [
+          { role: "system", content: ARCHITECT_SYSTEM_PROMPT },
+          { role: "user", content: prompt },
+        ],
+        { responseFormat: "json", maxTokens: 8192 }
+      );
       const parsed = JSON.parse(raw);
       if (parsed.components?.length) components = parsed.components;
       if (parsed.dataflows?.length) dataflows = parsed.dataflows;
       if (parsed.trustBoundaries?.length) trustBoundaries = parsed.trustBoundaries;
       if (parsed.assumptions?.length) assumptions = parsed.assumptions;
-    } catch {
-      // If LLM output is malformed, use whatever we extracted from Mermaid
+    } catch (err) {
+      if (!components.length) {
+        throw new Error(`Architect requires LLM extraction for prose input, and the call failed: ${err instanceof Error ? err.message : err}`);
+      }
+      console.warn("Architect LLM enrichment unavailable — using Mermaid parse only:", err instanceof Error ? err.message : err);
       assumptions = ["Architecture model derived from Mermaid diagram only — LLM enrichment failed"];
     }
 

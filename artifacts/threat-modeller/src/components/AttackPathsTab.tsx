@@ -37,7 +37,10 @@ export function AttackPathsTab({ sessionId }: Props) {
 
   const paths = data?.attackPaths ?? [];
   const activePaths = paths.filter((p) => !p.inapplicable);
-  const byRapids = Object.groupBy(activePaths, (p) => p.rapidsCategory);
+  const byRapids = activePaths.reduce<Record<string, AttackPath[]>>((acc, p) => {
+    (acc[p.rapidsCategory] ??= []).push(p);
+    return acc;
+  }, {});
 
   if (isLoading) return <div className="text-gray-400 py-8 text-center">Loading attack paths…</div>;
 

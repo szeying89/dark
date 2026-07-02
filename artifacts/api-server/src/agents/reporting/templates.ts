@@ -159,7 +159,7 @@ ${d.validationFindings.map((f: string) => `- ⚠ ${f}`).join("\n") || "_No findi
 
 ## Design Deltas
 
-${d.designDeltas.map((d: any) => `- [${d.severity?.toUpperCase()}] ${d.description}`).join("\n") || "_No deltas identified_"}
+${(d.data.designDeltas ?? []).map((x: any) => `- [${x.severity?.toUpperCase() ?? "INFO"}] ${x.description}`).join("\n") || "_No deltas identified_"}
 `;
 }
 

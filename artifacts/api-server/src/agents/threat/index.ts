@@ -28,14 +28,26 @@ agentRegistry.register({
     const { components, dataflows } = systemModel;
     const existingControls = (sessionContext.existingControls as string[]) ?? [];
 
-    // Pass 1: Deterministic rule engine
+    // Pass 1: Deterministic rule engine (no LLM/embeddings — always runs)
     const rulePaths = runRulePass(components, dataflows, existingControls);
 
-    // Pass 2: RAPIDS LLM generator
-    const generatedPaths = await runRapidsGeneratorPass(components, dataflows, rulePaths, sessionContext);
+    // Pass 2: RAPIDS LLM generator. LLM/embedding-backed — degrade to the
+    // deterministic rule paths if the model or vector store is unavailable
+    // rather than failing the whole pipeline.
+    let generatedPaths: DraftAttackPath[] = [];
+    try {
+      generatedPaths = await runRapidsGeneratorPass(components, dataflows, rulePaths, sessionContext);
+    } catch (err) {
+      console.warn("RAPIDS generator pass unavailable — continuing with rule-pack paths:", err instanceof Error ? err.message : err);
+    }
 
-    // Pass 3: Other architecture-specific threats
-    const otherPaths = await runOtherThreatsPass(components, dataflows, [...rulePaths, ...generatedPaths]);
+    // Pass 3: Other architecture-specific threats (also LLM/embedding-backed)
+    let otherPaths: DraftAttackPath[] = [];
+    try {
+      otherPaths = await runOtherThreatsPass(components, dataflows, [...rulePaths, ...generatedPaths]);
+    } catch (err) {
+      console.warn("Other-threats pass unavailable — skipping:", err instanceof Error ? err.message : err);
+    }
 
     const allDrafts: DraftAttackPath[] = [...rulePaths, ...generatedPaths, ...otherPaths];
 

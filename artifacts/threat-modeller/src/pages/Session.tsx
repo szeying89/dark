@@ -21,7 +21,7 @@ export function SessionPage() {
   const { data: session, isLoading } = useQuery<Session>({
     queryKey: ["session", sessionId],
     queryFn: () => api.get(`/sessions/${sessionId}`),
-    refetchInterval: (data) => (data?.status === "running" ? 2000 : false),
+    refetchInterval: (query) => (query.state.data?.status === "running" ? 2000 : false),
   });
 
   // SSE connection for live pipeline progress
